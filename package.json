@@ -1,0 +1,10 @@
+{
+  "name": "rscii-art-generator",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Realistic ASCII art from your picture, for your terminal. By Astra.",
+  "type": "module",
+  "scripts": {
+    "test": "node --test test/*-test-*.mjs"
+  }
+}
