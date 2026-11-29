@@ -129,13 +129,28 @@ dialog::backdrop { background: rgba(10, 10, 14, .7); }
 .dialog header { display: flex; justify-content: space-between; align-items: start; gap: 12px; }
 .dialog h2 { margin: 0; font-size: 18px; color: var(--cyan); }
 .close { padding: 4px 10px; }
-.steps { margin: 0; padding-left: 20px; color: var(--muted); font-size: 14px; }
-.steps b { color: var(--text); }
+.intro { margin: 0; }
 .tabs { display: flex; gap: 6px; flex-wrap: wrap; }
 .tabs [aria-selected=true] { border-color: var(--green); color: var(--green); }
-.code { margin: 0; max-height: 40dvh; overflow: auto; padding: 12px; border-radius: 10px; background: var(--screen); color: var(--screen-text); font: 12px/1.45 var(--mono); white-space: pre; }
-.note { margin: 0; font-size: 13px; color: var(--muted); }
-.note code { font-family: var(--mono); color: var(--text); }
+
+/* numbered steps: big neon numbers, one action each */
+.dialog > * { min-width: 0; }
+.howto { list-style: none; counter-reset: step; margin: 4px 0 0; padding: 0; display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; }
+.howto > li { min-width: 0; counter-increment: step; position: relative; padding: 12px 14px 12px 54px; border: 1px solid var(--line); border-radius: 12px; background: var(--card-2); }
+.howto > li::before {
+  content: counter(step); position: absolute; left: 12px; top: 10px; width: 30px; height: 30px; border-radius: 50%;
+  display: grid; place-items: center; font: 700 15px var(--mono); color: #0f1115; background: var(--cyan);
+  box-shadow: 0 0 12px rgba(63, 243, 255, .45);
+}
+.howto h3 { margin: 4px 0 6px; font-size: 15px; color: var(--text); }
+.howto p { margin: 6px 0; font-size: 14px; color: var(--muted); }
+.howto p b, .howto p code { color: var(--text); }
+.howto code { font-family: var(--mono); font-size: 13px; background: var(--screen); padding: 1px 6px; border-radius: 6px; overflow-wrap: anywhere; }
+.howto .row { margin: 4px 0; }
+.saved { color: var(--green); font-size: 14px; }
+.codebox { position: relative; margin: 6px 0; min-width: 0; }
+.code { margin: 0; max-height: 150px; overflow: auto; padding: 12px; padding-right: 96px; border-radius: 10px; background: var(--screen); color: var(--screen-text); font: 12px/1.45 var(--mono); white-space: pre; }
+.copy-btn { position: absolute; top: 8px; right: 8px; padding: 5px 12px; font-size: 13px; font-weight: 600; border-color: var(--cyan); color: var(--cyan); background: #14161b; box-shadow: 0 0 10px rgba(63, 243, 255, .25); }
 
 /* ---------- tablet ---------- */
 @media (min-width: 700px) {

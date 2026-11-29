@@ -15,7 +15,7 @@ const state = {
   label: 'Demo: moonlit sky', slug: 'demo',
   aspect: 1, zoom: 1, cx: 0.5, cy: 0.5,
   result: null, view: null,
-  shell: 'powershell', lastAns: null,
+  shell: 'powershell', lastAns: null, greetFile: null,
 };
 
 // ------------------------------------------------------------ how much ink each character really puts on screen
@@ -361,7 +361,8 @@ function slugify(s) {
   return String(s || '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '') || 'banner';
 }
 function baseName() {
-  return `rscii-${slugify($('name').value || state.slug)}-${stamp()}`;
+  const slug = slugify($('name').value || state.slug);
+  return `${slug === 'rscii' ? 'rscii' : `rscii-${slug}`}-${stamp()}`;
 }
 function download(blob, file) {
   const a = document.createElement('a');
@@ -398,19 +399,93 @@ function savePng() {
   c.toBlob((b) => { download(b, file); say(`Saved ${file} to your downloads.`); }, 'image/png');
 }
 
-const NOTES = {
-  powershell: 'If the last line says <code>Restricted</code>, Windows blocks every profile script, so the greeting cannot run. Allowing your own scripts is your call: <code>Set-ExecutionPolicy -Scope CurrentUser RemoteSigned</code> does it for your account only.',
-  zsh: 'macOS Terminal cannot show 24-bit color, so the .ans looks odd there. Use iTerm2 (or Ghostty, WezTerm), or download the plain .txt and change <code>.ans</code> to <code>.txt</code> in these lines.',
-  bash: 'Most Linux terminals show 24-bit color. If yours does not, download the plain .txt and change <code>.ans</code> to <code>.txt</code> in these lines.',
-};
+// ------------------------------------------------------------ terminal greeting: numbered steps for each computer
+function el(tag, cls, text) {
+  const e = document.createElement(tag);
+  if (cls) e.className = cls;
+  if (text != null) e.textContent = text;
+  return e;
+}
+
+function codeBox(text) {
+  const wrap = el('div', 'codebox');
+  const btn = el('button', 'copy-btn', 'Copy');
+  btn.type = 'button';
+  btn.addEventListener('click', async () => {
+    try { await navigator.clipboard.writeText(text); btn.textContent = 'Copied ✓'; }
+    catch { btn.textContent = 'Select it and copy'; }
+    setTimeout(() => { btn.textContent = 'Copy'; }, 1800);
+  });
+  wrap.append(el('pre', 'code', text), btn);
+  return wrap;
+}
+
+function step(title, ...parts) {
+  const li = el('li');
+  li.append(el('h3', null, title));
+  for (const p of parts) li.append(typeof p === 'string' ? el('p', null, p) : p);
+  return li;
+}
+
+function sentence(...parts) {
+  const p = el('p');
+  for (const part of parts) p.append(Array.isArray(part) ? el('code', null, part[0]) : part);
+  return p;
+}
+
+function saveBanner(file) {
+  download(new Blob([toAnsi(state.result.lines, state.result.colors)], { type: 'text/plain;charset=utf-8' }), file);
+  state.lastAns = file;
+  say(`Saved ${file} to your Downloads.`);
+}
 
 function showGreeting() {
-  const file = state.lastAns || `${baseName()}.ans`;
-  const code = greetingSetup(file)[state.shell];
-  $('greet-code').textContent = code;
-  $('greet-file').textContent = state.lastAns ? `Uses ${file}` : 'Download the Color .ans first; these lines use its name.';
-  $('greet-note').innerHTML = NOTES[state.shell];
-  document.querySelectorAll('.tabs [role=tab]').forEach((t) => t.setAttribute('aria-selected', String(t.dataset.shell === state.shell)));
+  const file = state.greetFile;
+  const setup = greetingSetup(file);
+  const shell = state.shell;
+  const width = widthOf(state.result.lines);
+  const enter = shell === 'zsh' ? 'Return' : 'Enter';
+
+  const saveRow = el('div', 'row');
+  const saveBtn = el('button', 'neon', 'Save banner');
+  saveBtn.type = 'button';
+  const saved = el('span', 'saved', state.lastAns === file ? 'Saved ✓' : '');
+  saveBtn.addEventListener('click', () => { saveBanner(file); saved.textContent = 'Saved ✓'; });
+  saveRow.append(saveBtn, saved);
+  const steps = [step('Save your banner', saveRow,
+    sentence('It goes into your ', el('b', null, 'Downloads'), ' folder as ', [file], '. If your browser asks where to save it, pick Downloads and keep that name.'))];
+
+  if (shell === 'powershell') {
+    steps.push(step('Open PowerShell', 'Click Start, type PowerShell, and open Windows PowerShell.'));
+    steps.push(step(`Paste this, then press ${enter}`, codeBox(setup.powershell),
+      'It moves the banner into a folder called rscii-banners in your user folder and adds the greeting to your PowerShell profile. Pasting it again will not add it twice.'));
+    steps.push(step('Check that Windows lets it run',
+      `Paste this and press ${enter}:`, codeBox(setup.policy.check),
+      'If it says RemoteSigned, Unrestricted or Bypass, you are done: skip to the next step.',
+      `If it says Restricted (the Windows default), Windows blocks the greeting. To let scripts made on your own PC run, for your account only, paste this and press ${enter}:`,
+      codeBox(setup.policy.allow),
+      'That one is your call: it changes a Windows security setting for your account. Scripts downloaded from the internet still need a signature.'));
+  } else if (shell === 'zsh') {
+    steps.push(step('Open Terminal',
+      'Press ⌘ Space, type Terminal and press Return. For color, use iTerm2, Ghostty or WezTerm: the Mac\'s own Terminal app cannot show 24-bit color.'));
+    steps.push(step(`Paste this, then press ${enter}`, codeBox(setup.zsh),
+      'It moves the banner into a hidden folder called .rscii-banners in your home folder and adds the greeting to ~/.zshrc. Pasting it again will not add it twice.'));
+  } else {
+    steps.push(step('Open your terminal', 'On most Linux desktops, press Ctrl Alt T.'));
+    steps.push(step(`Paste this, then press ${enter}`, codeBox(setup.bash),
+      'It moves the banner into a hidden folder called .rscii-banners in your home folder and adds the greeting to ~/.bashrc. Pasting it again will not add it twice.'));
+  }
+  steps.push(step('Open a new window',
+    `Your banner shows at the top. It needs a window at least ${width} characters wide: if it does not show, make the window wider or the text smaller. Want more than one? Save another banner and paste step 3 again: each new window picks one at random.`));
+  $('howto').replaceChildren(...steps);
+  document.querySelectorAll('.tabs [role=tab]').forEach((t) => t.setAttribute('aria-selected', String(t.dataset.shell === shell)));
+}
+
+function guessShell() {
+  const ua = navigator.userAgent;
+  if (/Mac|iPhone|iPad/.test(ua)) return 'zsh';
+  if (/Linux/.test(ua) && !/Android/.test(ua)) return 'bash';
+  return 'powershell';
 }
 
 // ------------------------------------------------------------ wiring
@@ -459,18 +534,19 @@ function wire() {
   $('save-png').addEventListener('click', savePng);
 
   const dlg = $('greeting');
-  $('greet').addEventListener('click', () => { showGreeting(); dlg.showModal(); });
-  document.querySelectorAll('.tabs [role=tab]').forEach((t) => t.addEventListener('click', () => { state.shell = t.dataset.shell; showGreeting(); }));
-  $('copy-greet').addEventListener('click', async () => {
-    try { await navigator.clipboard.writeText($('greet-code').textContent); $('greet-file').textContent = 'Copied. Paste it into your terminal.'; }
-    catch { $('greet-file').textContent = 'Copy blocked: select the lines and copy them yourself.'; }
+  $('greet').addEventListener('click', () => {
+    state.greetFile = state.lastAns || `${baseName()}.ans`; // the name step 1 saves and step 3 moves
+    showGreeting();
+    dlg.showModal();
   });
+  document.querySelectorAll('.tabs [role=tab]').forEach((t) => t.addEventListener('click', () => { state.shell = t.dataset.shell; showGreeting(); }));
 
   new ResizeObserver(fit).observe($('screen'));
   new ResizeObserver(() => { if (state.source) drawCrop(); }).observe($('crop'));
 }
 
 measureRatio();
+state.shell = guessShell();
 wire();
 const demo = makeDemo();
 useSource(demo, demo.width, demo.height, 'Demo: moonlit sky', 'demo');

@@ -101,10 +101,15 @@ test('greeting setup names the file and only runs in interactive windows', () =>
   const g = greetingSetup('rscii-me-20261128-120000.ans');
   assert.match(g.powershell, /rscii-me-20261128-120000\.ans/);
   assert.match(g.powershell, /IsOutputRedirected/);
-  assert.match(g.powershell, /Get-ExecutionPolicy/);
+  assert.match(g.powershell, /shell:Downloads/); // the real Downloads folder, even when it has moved
+  assert.match(g.powershell, /Could not find/); // says so when the banner was not saved first
+  assert.doesNotMatch(g.powershell, /Set-ExecutionPolicy/); // never changes the policy by itself
+  assert.equal(g.policy.check, 'Get-ExecutionPolicy');
+  assert.match(g.policy.allow, /-Scope CurrentUser/);
   for (const sh of [g.zsh, g.bash]) {
     assert.match(sh, /\$- == \*i\*/);
     assert.match(sh, /tput cols/);
     assert.match(sh, /grep -q rscii-banners/); // only added once
+    assert.match(sh, /Could not find/);
   }
 });

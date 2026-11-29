@@ -151,22 +151,13 @@
         <h2 id="greeting-title">Show it every time you open a terminal</h2>
         <button value="close" class="ghost close" aria-label="Close">✕</button>
       </header>
-      <ol class="steps">
-        <li>Download the <b>Color .ans</b> file (it lands in Downloads). Make a few and you get a random one each time.</li>
-        <li>Pick your terminal, copy the lines, paste them into it and press Enter.</li>
-        <li>Open a new window. It only shows in windows wide enough for it, and never when scripts or AI tools run commands.</li>
-      </ol>
+      <p class="muted intro">Pick your computer, then do the steps in order.</p>
       <div class="tabs" role="tablist">
-        <button type="button" role="tab" data-shell="powershell" aria-selected="true">Windows PowerShell</button>
-        <button type="button" role="tab" data-shell="zsh" aria-selected="false">macOS (zsh)</button>
-        <button type="button" role="tab" data-shell="bash" aria-selected="false">Linux (bash)</button>
+        <button type="button" role="tab" data-shell="powershell" aria-selected="true">Windows</button>
+        <button type="button" role="tab" data-shell="zsh" aria-selected="false">Mac</button>
+        <button type="button" role="tab" data-shell="bash" aria-selected="false">Linux</button>
       </div>
-      <pre class="code" id="greet-code"></pre>
-      <div class="row">
-        <button type="button" id="copy-greet" class="neon">Copy these lines</button>
-        <span class="muted" id="greet-file"></span>
-      </div>
-      <p class="note" id="greet-note"></p>
+      <ol class="howto" id="howto"></ol>
     </form>
   </dialog>
 </body>

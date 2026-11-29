@@ -402,15 +402,20 @@ export function widthOf(lines) {
   return Math.max(0, ...lines.map((l) => l.trimEnd().length));
 }
 
-/** Paste-in setup for a terminal greeting that shows a random saved banner in interactive windows only. */
+/**
+ * Paste-in setup for a terminal greeting that shows a random saved banner in interactive windows only.
+ * Returns the command for each shell, plus PowerShell's two permission commands (check, allow).
+ */
 export function greetingSetup(fileName) {
   const powershell = [
-    '# 1) Move the banner you downloaded into its own folder',
+    '# Moves the banner from your Downloads folder into a folder called rscii-banners',
+    "$downloads = try { (New-Object -ComObject Shell.Application).NameSpace('shell:Downloads').Self.Path } catch { Join-Path $HOME 'Downloads' }",
+    `$banner = Join-Path $downloads '${fileName}'`,
     "$dir = Join-Path $HOME 'rscii-banners'",
     'New-Item -ItemType Directory -Force -Path $dir | Out-Null',
-    `Move-Item -Force (Join-Path $HOME 'Downloads\\${fileName}') $dir`,
+    'if (Test-Path $banner) { Move-Item -Force $banner $dir } else { Write-Host "Could not find $banner. Save the banner first (step 1)." }',
     '',
-    '# 2) Add the greeting to your PowerShell profile (once)',
+    '# Adds the greeting to your PowerShell profile (only once, even if you paste this again)',
     'if (-not (Test-Path $PROFILE)) { New-Item -ItemType File -Force -Path $PROFILE | Out-Null }',
     "if (-not (Select-String -Path $PROFILE -Pattern 'rscii-banners' -Quiet)) {",
     "  Add-Content -Path $PROFILE -Value @'",
@@ -429,13 +434,12 @@ export function greetingSetup(fileName) {
     '}',
     "'@",
     '}',
-    '',
-    '# 3) Check that your profile is allowed to run',
-    'Get-ExecutionPolicy',
+    "Write-Host 'Done. Banners live in' $dir",
   ].join('\n');
 
+  const moveIt = `mkdir -p ~/.rscii-banners && { [ -f ~/Downloads/${fileName} ] && mv ~/Downloads/${fileName} ~/.rscii-banners/ || echo "Could not find ~/Downloads/${fileName}. Save the banner first (step 1)."; }`;
   const zsh = [
-    `mkdir -p ~/.rscii-banners && mv ~/Downloads/${fileName} ~/.rscii-banners/`,
+    moveIt,
     "grep -q rscii-banners ~/.zshrc 2>/dev/null || cat >> ~/.zshrc <<'EOF'",
     '# rscii greeting: a random banner, only in interactive terminals',
     'if [[ $- == *i* ]] && [ -t 1 ]; then',
@@ -447,10 +451,11 @@ export function greetingSetup(fileName) {
     '  fi',
     'fi',
     'EOF',
+    "echo 'Done. Banners live in ~/.rscii-banners'",
   ].join('\n');
 
   const bash = [
-    `mkdir -p ~/.rscii-banners && mv ~/Downloads/${fileName} ~/.rscii-banners/`,
+    moveIt,
     "grep -q rscii-banners ~/.bashrc 2>/dev/null || cat >> ~/.bashrc <<'EOF'",
     '# rscii greeting: a random banner, only in interactive terminals',
     'if [[ $- == *i* ]] && [ -t 1 ]; then',
@@ -464,7 +469,12 @@ export function greetingSetup(fileName) {
     '  shopt -u nullglob',
     'fi',
     'EOF',
+    "echo 'Done. Banners live in ~/.rscii-banners'",
   ].join('\n');
 
-  return { powershell, zsh, bash };
+  const policy = {
+    check: 'Get-ExecutionPolicy',
+    allow: 'Set-ExecutionPolicy -Scope CurrentUser -ExecutionPolicy RemoteSigned',
+  };
+  return { powershell, zsh, bash, policy };
 }
