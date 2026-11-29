@@ -435,29 +435,67 @@ function screensaverCanvas() {
   return c;
 }
 
-async function saveJpg() {
+// The picture's own file name with rscii- in front: moon.png → rscii-moon.jpg. Nothing to type.
+function screensaverName() {
+  const own = String(state.slug || 'picture').replace(/[<>:"/\\|?*\u0000-\u001f]/g, '').trim() || 'picture';
+  return `rscii-${own}`;
+}
+
+// The folder you pick once is kept in this browser (IndexedDB), so later saves go straight into it, no save box.
+const FOLDER_DB = 'rscii-screensaver-folder';
+function folderStore(mode, fn) {
+  return new Promise((ok, fail) => {
+    const open = indexedDB.open(FOLDER_DB, 1);
+    open.onupgradeneeded = () => open.result.createObjectStore('folder');
+    open.onerror = () => fail(open.error);
+    open.onsuccess = () => {
+      try {
+        const tx = open.result.transaction('folder', mode);
+        const req = fn(tx.objectStore('folder'));
+        tx.oncomplete = () => { open.result.close(); ok(req && req.result); };
+        tx.onerror = () => { open.result.close(); fail(tx.error); };
+      } catch (err) { open.result.close(); fail(err); } // e.g. a folder this browser cannot keep
+    };
+  });
+}
+const loadFolder = () => folderStore('readonly', (s) => s.get('dir')).catch(() => null);
+const keepFolder = (dir) => folderStore('readwrite', (s) => s.put(dir, 'dir')).catch(() => null);
+
+async function pickFolder() {
+  const dir = await window.showDirectoryPicker({ id: 'rscii-screensavers', mode: 'readwrite', startIn: 'pictures' });
+  await keepFolder(dir);
+  return dir;
+}
+
+async function freeName(dir, base) {
+  for (let n = 1; ; n++) {
+    const name = n === 1 ? `${base}.jpg` : `${base}-${n}.jpg`;
+    try { await dir.getFileHandle(name); } catch { return name; } // not there yet: use it
+  }
+}
+
+async function saveJpg(e) {
   const c = screensaverCanvas();
-  const file = `${baseName()}.jpg`;
+  const base = screensaverName();
   const blob = await new Promise((ok) => c.toBlob(ok, 'image/jpeg', 1));
   const size = `${c.width} × ${c.height}`;
-  if (window.showSaveFilePicker) {
+  if (window.showDirectoryPicker) {
     try {
-      // The browser remembers the last folder picked here, so after the first save it opens straight in that folder.
-      const handle = await window.showSaveFilePicker({
-        id: 'rscii-screensavers', startIn: 'pictures', suggestedName: file,
-        types: [{ description: 'JPEG picture', accept: { 'image/jpeg': ['.jpg'] } }],
-      });
-      const out = await handle.createWritable();
+      let dir = e && e.shiftKey ? null : await loadFolder();
+      if (dir && (await dir.requestPermission({ mode: 'readwrite' })) !== 'granted') dir = null;
+      if (!dir) dir = await pickFolder();
+      const name = await freeName(dir, base);
+      const out = await (await dir.getFileHandle(name, { create: true })).createWritable();
       await out.write(blob);
       await out.close();
-      say(`Saved ${handle.name} (${size}).`);
+      say(`Saved ${name} (${size}) in ${dir.name}. Shift-click the button to pick another folder.`);
       return;
-    } catch (e) {
-      if (e && e.name === 'AbortError') { say('Not saved.'); return; }
+    } catch (err) {
+      if (err && err.name === 'AbortError') { say('Not saved.'); return; }
     }
   }
-  download(blob, file);
-  say(`Saved ${file} (${size}) to your downloads.`);
+  download(blob, `${base}.jpg`);
+  say(`Saved ${base}.jpg (${size}) to your downloads.`);
 }
 
 // ------------------------------------------------------------ terminal greeting: numbered steps for each computer
