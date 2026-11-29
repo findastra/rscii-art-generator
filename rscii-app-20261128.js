@@ -437,11 +437,28 @@ function screenSize() {
   return [snap(w, 16), snap(h, 8)];
 }
 
+// Blank rows and columns around the art are cut off first, so the art itself touches the top and bottom.
+function trimmed({ lines, colors }) {
+  const used = (s) => /\S/.test(s);
+  let top = lines.findIndex(used);
+  if (top < 0) return { lines: [' '], colors: null };
+  let bottom = lines.length - 1;
+  while (!used(lines[bottom])) bottom--;
+  const rowsIn = lines.slice(top, bottom + 1);
+  const left = Math.min(...rowsIn.filter(used).map((l) => l.search(/\S/)));
+  const right = Math.max(...rowsIn.map((l) => l.replace(/\s+$/, '').length));
+  return {
+    lines: rowsIn.map((l) => l.slice(left, right)),
+    colors: colors ? colors.slice(top, bottom + 1).map((c) => (c ? c.slice(left, right) : c)) : null,
+  };
+}
+
 function screensaverCanvas() {
-  const { lines, colors } = state.result;
+  const { lines, colors } = trimmed(state.result);
   const [W, H] = screenSize();
   const cols = widthOf(lines) || 1, rows = lines.length || 1;
-  const fs = Math.min((W * 0.88) / (cols * charRatio), (H * 0.88) / (rows * 2 * charRatio));
+  // Top to bottom, centered side to side. Only art wider than the screen is shrunk, so nothing is cut off.
+  const fs = Math.min(H / (rows * 2 * charRatio), W / (cols * charRatio));
   const cw = fs * charRatio, lh = 2 * cw;
   const x0 = (W - cols * cw) / 2, y0 = (H - rows * lh) / 2;
   const c = document.createElement('canvas');
@@ -503,14 +520,15 @@ async function freeName(dir, base) {
 async function saveJpg(e) {
   const c = screensaverCanvas();
   const base = screensaverName();
-  const blob = await new Promise((ok) => c.toBlob(ok, 'image/jpeg', 1));
   const size = `${c.width} × ${c.height}`;
   if (window.showDirectoryPicker) {
     try {
+      // Folder first, while the click still counts: browsers refuse folder boxes that open late.
       let dir = e && e.shiftKey ? null : await loadFolder();
       if (dir && (await dir.requestPermission({ mode: 'readwrite' })) !== 'granted') dir = null;
       if (!dir) dir = await pickFolder();
       const name = await freeName(dir, base);
+      const blob = await new Promise((ok) => c.toBlob(ok, 'image/jpeg', 1));
       const out = await (await dir.getFileHandle(name, { create: true })).createWritable();
       await out.write(blob);
       await out.close();
@@ -520,8 +538,16 @@ async function saveJpg(e) {
       if (err && err.name === 'AbortError') { say('Not saved.'); return; }
     }
   }
-  download(blob, `${base}.jpg`);
-  say(`Saved ${base}.jpg (${size}) to your downloads.`);
+  // Brave, Firefox, Safari: a normal download, started right inside the click so the browser lets it through.
+  download(jpegNow(c), `${base}.jpg`);
+  say(`Saved ${base}.jpg (${size}) to your downloads folder.`);
+}
+
+function jpegNow(c) { // same as toBlob, but without waiting
+  const bin = atob(c.toDataURL('image/jpeg', 1).split(',')[1]);
+  const bytes = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+  return new Blob([bytes], { type: 'image/jpeg' });
 }
 
 // ------------------------------------------------------------ terminal greeting: numbered steps for each computer
