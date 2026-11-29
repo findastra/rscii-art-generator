@@ -5,12 +5,20 @@
 Turn a picture into **realistic ASCII art**, in color, with your name beside it in block letters, and make it the
 greeting your terminal shows every time it opens.
 
-```
- `````:::~~=++++%@&@@&&&@@@@@@@@@&@@@%%%%%##&##+##=~~~:::``````   ......................................
-  `````:::~~=+++++@&@&@@@@@@@@@@@@@&&#&%######+++#+=~~::::::``    ...@@@@...@@@@..@@@@@@.@@@@@...@@@@...
- ```````:::~~=++++#&&&&&@@@@@@@@@@@%#%%####+#+++##=~~::::::`++#   ..@@..@@.@@..@@...@@...@@..@@.@@..@@..
- ```````:::~~==++++#&&@&&@@@@@@@@@@%%%&&&%#~#####==~~:::::``+##   ..&&..&&.&&.......&&...&&..&&.&&..&&..
-```
+**Try it: <https://findastra.github.io/rscii-art-generator/>**
+
+## Poppy, made with it
+
+Astra's avatar Poppy, as two of her own terminal greetings: every character below is punctuation, picked by how much
+ink it puts on screen and tinted with the photo's color.
+
+![Poppy under a full moon, in colored ASCII art, with ASTRA in block letters](docs/images/rscii-poppy-moonlit-20261128.png)
+
+![Poppy winking, finger to her lips, in colored ASCII art, with ASTRA in block letters](docs/images/rscii-poppy-shh-20261128.png)
+
+## The site
+
+![Rscii Art Generator: settings on the left, the terminal preview on the right](.github/readme/rscii-live-site-20261128.png)
 
 ## How it works
 
@@ -57,3 +65,5 @@ npm test           # engine tests (Node 20+)
 | `rscii-app-20261128.js` | Picture loading, crop, preview, downloads |
 | `rscii-styles-20261128.css` | One-screen layout for phone, tablet and computer |
 | `test/rscii-engine-test-20261128.mjs` | Engine tests |
+| `docs/images/` | Poppy's two banners: the portfolio Polaroid shows these |
+| `.github/readme/` | The site screenshot, for this README only (kept out of the Polaroid) |
