@@ -399,6 +399,67 @@ function savePng() {
   c.toBlob((b) => { download(b, file); say(`Saved ${file} to your downloads.`); }, 'image/png');
 }
 
+// Screen saver: the art centered on a picture the shape of this screen, at least 4K, saved as the best-quality .jpg.
+function screenSize() {
+  const dpr = window.devicePixelRatio || 1;
+  let w = Math.round(screen.width * dpr), h = Math.round(screen.height * dpr);
+  if (w < h) [w, h] = [h, w]; // screen savers run landscape
+  const up = Math.max(1, 3840 / w); // never smaller than 4K across
+  w = Math.round(w * up); h = Math.round(h * up);
+  const down = Math.min(1, 8192 / w); // browsers refuse giant canvases
+  const snap = (n, step) => Math.round((n * down) / step) * step; // 3842 × 2160 (scaled screens) → 3840 × 2160
+  return [snap(w, 16), snap(h, 8)];
+}
+
+function screensaverCanvas() {
+  const { lines, colors } = state.result;
+  const [W, H] = screenSize();
+  const cols = widthOf(lines) || 1, rows = lines.length || 1;
+  const fs = Math.min((W * 0.88) / (cols * charRatio), (H * 0.88) / (rows * 2 * charRatio));
+  const cw = fs * charRatio, lh = 2 * cw;
+  const x0 = (W - cols * cw) / 2, y0 = (H - rows * lh) / 2;
+  const c = document.createElement('canvas');
+  c.width = W; c.height = H;
+  const g = c.getContext('2d');
+  g.fillStyle = '#0f1115'; g.fillRect(0, 0, W, H);
+  g.font = `${fs}px ${MONO}`;
+  g.textBaseline = 'top';
+  lines.forEach((line, r) => {
+    for (let i = 0; i < line.length; i++) {
+      if (line[i] === ' ') continue;
+      const col = colors && colors[r] ? colors[r][i] : null;
+      g.fillStyle = col ? `rgb(${col.join(',')})` : '#d6dcd6';
+      g.fillText(line[i], x0 + i * cw, y0 + r * lh + (lh - fs) / 2);
+    }
+  });
+  return c;
+}
+
+async function saveJpg() {
+  const c = screensaverCanvas();
+  const file = `${baseName()}.jpg`;
+  const blob = await new Promise((ok) => c.toBlob(ok, 'image/jpeg', 1));
+  const size = `${c.width} × ${c.height}`;
+  if (window.showSaveFilePicker) {
+    try {
+      // The browser remembers the last folder picked here, so after the first save it opens straight in that folder.
+      const handle = await window.showSaveFilePicker({
+        id: 'rscii-screensavers', startIn: 'pictures', suggestedName: file,
+        types: [{ description: 'JPEG picture', accept: { 'image/jpeg': ['.jpg'] } }],
+      });
+      const out = await handle.createWritable();
+      await out.write(blob);
+      await out.close();
+      say(`Saved ${handle.name} (${size}).`);
+      return;
+    } catch (e) {
+      if (e && e.name === 'AbortError') { say('Not saved.'); return; }
+    }
+  }
+  download(blob, file);
+  say(`Saved ${file} (${size}) to your downloads.`);
+}
+
 // ------------------------------------------------------------ terminal greeting: numbered steps for each computer
 function el(tag, cls, text) {
   const e = document.createElement(tag);
@@ -532,6 +593,7 @@ function wire() {
     say(`Saved ${file}. Print it with "cat" (or Get-Content -Raw in PowerShell).`);
   });
   $('save-png').addEventListener('click', savePng);
+  $('save-jpg').addEventListener('click', saveJpg);
 
   const dlg = $('greeting');
   $('greet').addEventListener('click', () => {
