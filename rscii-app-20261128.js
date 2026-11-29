@@ -264,6 +264,31 @@ function hexToRgb(hex) {
   return [(n >> 16) & 255, (n >> 8) & 255, n & 255];
 }
 
+// Name gradient from the picture: its two most used colors (near-black left out, colorful ones count a bit more),
+// each washed with white so the letters stay light and readable on the dark screen.
+const WHITE_WASH = 0.4; // 0 = the picture's color as is, 1 = pure white
+function nameColors(data) {
+  const bins = new Map();
+  for (let i = 0; i < data.length; i += 16) { // every 4th pixel is plenty
+    const r = data[i], g = data[i + 1], b = data[i + 2];
+    const max = Math.max(r, g, b), min = Math.min(r, g, b);
+    if (max < 28) continue; // shadows and black background
+    const sat = max ? (max - min) / max : 0;
+    const key = ((r >> 4) << 8) | ((g >> 4) << 4) | (b >> 4);
+    const bin = bins.get(key) || { w: 0, r: 0, g: 0, b: 0 };
+    const w = 0.35 + sat;
+    bin.w += w; bin.r += r * w; bin.g += g * w; bin.b += b * w;
+    bins.set(key, bin);
+  }
+  const ranked = [...bins.values()].sort((p, q) => q.w - p.w).map((p) => [p.r / p.w, p.g / p.w, p.b / p.w]);
+  if (!ranked.length) return ['#f6ecd0', '#8cbaff'];
+  const a = ranked[0];
+  const far = (c) => Math.hypot(c[0] - a[0], c[1] - a[1], c[2] - a[2]) > 70;
+  const b = ranked.find(far) || a.map((v) => v * 0.7); // one-color picture: a deeper shade of it
+  const wash = (c) => `#${c.map((v) => Math.round(v + (255 - v) * WHITE_WASH).toString(16).padStart(2, '0')).join('')}`;
+  return [wash(a), wash(b)];
+}
+
 function readOpts() {
   return {
     ...DEFAULTS,
@@ -299,6 +324,7 @@ function render() {
   wg.imageSmoothingQuality = 'high';
   wg.drawImage(state.source, r.x, r.y, r.w, r.h, 0, 0, work.width, work.height);
   const { data } = wg.getImageData(0, 0, work.width, work.height);
+  if ($('auto-colors').checked) [$('color-a').value, $('color-b').value] = nameColors(data);
   const chars = CHARSETS[o.charset].chars;
   const ramp = buildRamp(measureInks(chars), Math.min(14, [...chars].length));
   const art = portrait(data, work.width, work.height, cols, rows, ramp, o);
@@ -597,7 +623,9 @@ function wire() {
   for (const [id, fmt] of Object.entries(outs)) {
     $(id).addEventListener('input', (e) => { $(`${id}-out`).textContent = fmt(e.target.value); schedule(); });
   }
-  for (const id of ['charset', 'color', 'name', 'layout', 'dots', 'color-a', 'color-b']) $(id).addEventListener('input', schedule);
+  for (const id of ['charset', 'color', 'name', 'layout', 'dots', 'color-a', 'color-b', 'auto-colors']) $(id).addEventListener('input', schedule);
+  // Picking a color by hand turns the picture colors off, so your pick stays.
+  for (const id of ['color-a', 'color-b']) $(id).addEventListener('input', () => { $('auto-colors').checked = false; });
   $('aspect').addEventListener('input', (e) => { state.aspect = e.target.value === 'original' ? 'original' : +e.target.value; schedule(); });
   $('zoom').addEventListener('input', (e) => { setZoom(+e.target.value); schedule(); });
   wireCropDrag();
