@@ -34,7 +34,8 @@
             <button type="button" id="demo" class="ghost">Use the demo</button>
             <span class="muted" id="picture-name">Demo: moonlit sky</span>
           </div>
-          <canvas id="crop" class="crop" width="320" height="200" aria-label="Crop. Drag to move it."></canvas>
+          <canvas id="crop" class="crop" width="320" height="200" aria-label="Crop. Drag the box to move it, drag a corner to resize it."></canvas>
+          <p class="muted hint">Drag the box to move it. Drag a corner to resize. Click anywhere to jump there.</p>
           <div class="field">
             <label for="aspect">Crop shape</label>
             <select id="aspect">
@@ -46,8 +47,8 @@
             </select>
           </div>
           <div class="field slider">
-            <label for="zoom">Zoom <output for="zoom" id="zoom-out">1.0×</output></label>
-            <input type="range" id="zoom" min="1" max="4" step="0.05" value="1">
+            <label for="zoom">Zoom <output for="zoom" id="zoom-out">1.3×</output></label>
+            <input type="range" id="zoom" min="1" max="8" step="0.05" value="1.25">
           </div>
         </details>
 

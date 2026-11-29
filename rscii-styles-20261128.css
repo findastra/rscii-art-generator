@@ -86,7 +86,7 @@ input[type=color] { width: 44px; height: 30px; border: 1px solid var(--line); bo
 .drop:focus-within { outline: 2px solid var(--cyan); outline-offset: 2px; }
 
 .crop { display: block; width: 100%; height: auto; aspect-ratio: 16 / 10; margin-top: 10px; border-radius: 10px; background: #1b1c20; cursor: grab; touch-action: none; }
-.crop:active { cursor: grabbing; }
+.hint { margin: 6px 0 0; font-size: 12px; }
 
 /* ---------- buttons ---------- */
 button {

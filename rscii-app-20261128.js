@@ -109,9 +109,8 @@ function useSource(src, w, h, label, slug) {
     g.drawImage(src, 0, 0, c.width, c.height);
     src = c; w = c.width; h = c.height;
   }
-  Object.assign(state, { source: src, sw: w, sh: h, label, slug, zoom: 1, cx: 0.5, cy: 0.5 });
-  $('zoom').value = 1;
-  $('zoom-out').textContent = '1.0×';
+  Object.assign(state, { source: src, sw: w, sh: h, label, slug, cx: 0.5, cy: 0.5 });
+  setZoom(1.25); // starts a little in, so the box can move every way
   $('picture-name').textContent = label;
   schedule();
 }
@@ -128,17 +127,33 @@ async function loadFile(file) {
   }
 }
 
-// ------------------------------------------------------------ crop
-function cropRect() {
+// ------------------------------------------------------------ crop: drag inside to move, drag a corner to resize,
+// click outside to jump there, scroll to zoom
+const ZOOM_MAX = 8;
+const HANDLE = 14; // how close (px) to a corner counts as grabbing it
+
+function baseSize() {
   const { sw, sh } = state;
   const a = state.aspect === 'original' ? sw / sh : state.aspect;
   let w = sw, h = sw / a;
   if (h > sh) { h = sh; w = sh * a; }
-  w /= state.zoom; h /= state.zoom;
+  return { w, h, a };
+}
+
+function cropRect() {
+  const { sw, sh } = state;
+  const b = baseSize();
+  const w = b.w / state.zoom, h = b.h / state.zoom;
   const x = clamp(state.cx * sw - w / 2, 0, sw - w);
   const y = clamp(state.cy * sh - h / 2, 0, sh - h);
   state.cx = (x + w / 2) / sw; state.cy = (y + h / 2) / sh;
   return { x, y, w, h };
+}
+
+function setZoom(z) {
+  state.zoom = clamp(z, 1, ZOOM_MAX);
+  $('zoom').value = state.zoom;
+  $('zoom-out').textContent = `${state.zoom.toFixed(1)}×`;
 }
 
 function drawCrop() {
@@ -153,33 +168,89 @@ function drawCrop() {
   const ox = (cssW - state.sw * s) / 2, oy = (cssH - state.sh * s) / 2;
   g.drawImage(state.source, ox, oy, state.sw * s, state.sh * s);
   const r = cropRect();
+  const box = { x: ox + r.x * s, y: oy + r.y * s, w: r.w * s, h: r.h * s };
   g.fillStyle = 'rgba(15,17,21,0.62)';
-  g.beginPath(); g.rect(0, 0, cssW, cssH); g.rect(ox + r.x * s, oy + r.y * s, r.w * s, r.h * s); g.fill('evenodd');
+  g.beginPath(); g.rect(0, 0, cssW, cssH); g.rect(box.x, box.y, box.w, box.h); g.fill('evenodd');
   g.strokeStyle = '#3ff3ff'; g.lineWidth = 2;
-  g.strokeRect(ox + r.x * s, oy + r.y * s, r.w * s, r.h * s);
-  state.view = { s };
+  g.strokeRect(box.x, box.y, box.w, box.h);
+  g.fillStyle = '#3ff3ff';
+  for (const [hx, hy] of corners(box)) g.fillRect(hx - 5, hy - 5, 10, 10);
+  state.view = { s, ox, oy, box };
+}
+
+function corners(b) {
+  return [[b.x, b.y], [b.x + b.w, b.y], [b.x, b.y + b.h], [b.x + b.w, b.y + b.h]];
 }
 
 function wireCropDrag() {
   const cv = $('crop');
-  let last = null;
-  cv.addEventListener('pointerdown', (e) => { last = [e.clientX, e.clientY]; cv.setPointerCapture(e.pointerId); });
+  let drag = null;
+  const local = (e) => { const r = cv.getBoundingClientRect(); return [e.clientX - r.left, e.clientY - r.top]; };
+  const toImage = ([x, y]) => [(x - state.view.ox) / state.view.s, (y - state.view.oy) / state.view.s];
+  const hit = (p) => {
+    const b = state.view && state.view.box;
+    if (!b) return { mode: null };
+    const i = corners(b).findIndex(([hx, hy]) => Math.abs(p[0] - hx) <= HANDLE && Math.abs(p[1] - hy) <= HANDLE);
+    if (i >= 0) return { mode: 'resize', corner: i };
+    if (p[0] >= b.x && p[0] <= b.x + b.w && p[1] >= b.y && p[1] <= b.y + b.h) return { mode: 'move' };
+    return { mode: 'jump' };
+  };
+
+  cv.addEventListener('pointerdown', (e) => {
+    if (!state.view) return;
+    const p = local(e);
+    const h = hit(p);
+    try { cv.setPointerCapture(e.pointerId); } catch { /* not every pointer can be captured */ }
+    if (h.mode === 'resize') {
+      const r = cropRect();
+      const opposite = [[r.x + r.w, r.y + r.h], [r.x, r.y + r.h], [r.x + r.w, r.y], [r.x, r.y]][h.corner];
+      drag = { mode: 'resize', anchor: opposite };
+    } else {
+      if (h.mode === 'jump') {
+        const [ix, iy] = toImage(p);
+        state.cx = ix / state.sw; state.cy = iy / state.sh;
+        schedule();
+      }
+      drag = { mode: 'move', last: p };
+    }
+    cv.style.cursor = drag.mode === 'move' ? 'grabbing' : cv.style.cursor;
+    e.preventDefault();
+  });
+
   cv.addEventListener('pointermove', (e) => {
-    if (!last || !state.view) return;
-    const [lx, ly] = last;
-    last = [e.clientX, e.clientY];
-    state.cx += (e.clientX - lx) / (state.view.s * state.sw);
-    state.cy += (e.clientY - ly) / (state.view.s * state.sh);
+    if (!state.view) return;
+    const p = local(e);
+    if (!drag) {
+      const h = hit(p);
+      cv.style.cursor = h.mode === 'resize' ? (h.corner === 0 || h.corner === 3 ? 'nwse-resize' : 'nesw-resize')
+        : h.mode === 'move' ? 'grab' : 'crosshair';
+      return;
+    }
+    if (drag.mode === 'move') {
+      state.cx += (p[0] - drag.last[0]) / (state.view.s * state.sw);
+      state.cy += (p[1] - drag.last[1]) / (state.view.s * state.sh);
+      drag.last = p;
+    } else {
+      const [px, py] = toImage(p);
+      const [ax, ay] = drag.anchor;
+      const b = baseSize();
+      const want = Math.max(Math.abs(px - ax), Math.abs(py - ay) * b.a);
+      const w = clamp(want, b.w / ZOOM_MAX, b.w);
+      setZoom(b.w / w);
+      const h = w / b.a;
+      const cx = ax + (px >= ax ? w / 2 : -w / 2);
+      const cy = ay + (py >= ay ? h / 2 : -h / 2);
+      state.cx = cx / state.sw; state.cy = cy / state.sh;
+    }
     schedule();
   });
-  const end = () => { last = null; };
+
+  const end = () => { drag = null; cv.style.cursor = ''; };
   cv.addEventListener('pointerup', end);
   cv.addEventListener('pointercancel', end);
   cv.addEventListener('wheel', (e) => {
     e.preventDefault();
-    state.zoom = clamp(state.zoom * (e.deltaY < 0 ? 1.08 : 1 / 1.08), 1, 4);
-    $('zoom').value = state.zoom;
-    $('zoom-out').textContent = `${state.zoom.toFixed(1)}×`;
+    setZoom(state.zoom * (e.deltaY < 0 ? 1.08 : 1 / 1.08));
     schedule();
   }, { passive: false });
 }
@@ -354,7 +425,8 @@ function wire() {
   }
   for (const id of ['charset', 'color', 'name', 'layout', 'dots', 'color-a', 'color-b']) $(id).addEventListener('input', schedule);
   $('aspect').addEventListener('input', (e) => { state.aspect = e.target.value === 'original' ? 'original' : +e.target.value; schedule(); });
-  $('zoom').addEventListener('input', (e) => { state.zoom = +e.target.value; $('zoom-out').textContent = `${state.zoom.toFixed(1)}×`; schedule(); });
+  $('zoom').addEventListener('input', (e) => { setZoom(+e.target.value); schedule(); });
+  wireCropDrag();
 
   $('file').addEventListener('change', (e) => loadFile(e.target.files[0]));
   const drop = $('drop');
