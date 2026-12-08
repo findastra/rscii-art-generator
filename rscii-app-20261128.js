@@ -46,7 +46,9 @@ function measureRatio() {
   s.style.cssText = `position:absolute;visibility:hidden;white-space:pre;font:100px ${MONO}`;
   s.textContent = 'M'.repeat(50);
   document.body.append(s);
-  charRatio = s.getBoundingClientRect().width / 5000 || 0.55;
+  // Divide by the size the browser actually used: phone in-app browsers can zoom text for accessibility.
+  const used = parseFloat(getComputedStyle(s).fontSize) || 100;
+  charRatio = s.getBoundingClientRect().width / (50 * used) || 0.55;
   s.remove();
 }
 
@@ -366,16 +368,22 @@ function paint({ lines, colors }) {
   fit();
 }
 
+// The art is drawn at a fixed, readable size and then scaled to fit with a transform. Phones refuse very small
+// fonts (minimum font size, text zoom, font boosting), which used to squash the cells; a transform has no limit,
+// and the unitless line height keeps every cell 1:2 whatever size the browser really uses.
+const ART_FS = 12;
 function fit() {
   const res = state.result;
   if (!res) return;
-  const scr = $('screen');
-  const w = scr.clientWidth - 20, h = scr.clientHeight - 20;
-  const cols = widthOf(res.lines) || 1, rows = res.lines.length || 1;
-  const fs = clamp(Math.min(w / (cols * charRatio), h / (rows * 2 * charRatio)), 2, 16);
-  const art = $('art');
-  art.style.fontSize = `${fs}px`;
-  art.style.lineHeight = `${2 * charRatio * fs}px`; // cells twice as tall as wide, like a terminal
+  const scr = $('screen'), art = $('art');
+  art.style.fontSize = `${ART_FS}px`;
+  art.style.lineHeight = String(2 * charRatio);
+  art.style.transform = 'none';
+  const pad = scr.clientWidth < 480 ? 8 : 20;
+  const w = scr.clientWidth - pad, h = scr.clientHeight - pad;
+  const aw = art.offsetWidth || 1, ah = art.offsetHeight || 1;
+  const scale = Math.min(w / aw, h / ah, 16 / ART_FS);
+  art.style.transform = `translate(-50%, -50%) scale(${scale})`;
 }
 
 // ------------------------------------------------------------ out

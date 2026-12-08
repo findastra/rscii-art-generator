@@ -22,6 +22,7 @@
 
 * { box-sizing: border-box; }
 html, body { height: 100%; margin: 0; }
+html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; } /* no font boosting on phones */
 body { background: var(--bg); color: var(--text); font: 15px/1.45 var(--sans); overflow: hidden; }
 
 .app {
@@ -108,10 +109,12 @@ button.neon-pink { border-color: var(--pink); color: var(--pink); box-shadow: 0 
 .term-bar .dots i:nth-child(2) { background: var(--cyan); }
 .term-bar .dots i:nth-child(3) { background: var(--green); }
 .term-bar .fit { margin-left: auto; color: var(--muted); }
-.screen { min-height: 0; overflow: auto; display: grid; place-items: center; padding: 10px; }
+.screen { position: relative; min-height: 0; overflow: hidden; }
 #art {
+  position: absolute; left: 50%; top: 50%; transform-origin: center; transform: translate(-50%, -50%);
   margin: 0; font-family: var(--mono); color: var(--screen-text); white-space: pre;
-  font-size: 10px; line-height: 1.1; /* the app sets size and line height so cells are 1:2, like a terminal */
+  font-size: 12px; line-height: 1.2; /* the app sets line height so cells are 1:2, then scales the whole art to fit */
+  -webkit-text-size-adjust: none; text-size-adjust: none;
 }
 
 .actions { display: flex; flex-wrap: wrap; gap: 8px; }
@@ -173,6 +176,6 @@ dialog::backdrop { background: rgba(10, 10, 14, .7); }
   .term-bar .fit { display: none; }
   .actions { gap: 6px; }
   .actions button { flex: 1 1 calc(25% - 6px); padding: 6px 4px; font-size: 12px; }
-  .actions #greet { flex-basis: 100%; }
+  .actions #save-jpg, .actions #greet { flex-basis: calc(50% - 3px); } /* two rows of buttons leave the art more room */
   .status { font-size: 12px; }
 }
